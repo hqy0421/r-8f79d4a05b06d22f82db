@@ -139,8 +139,15 @@ def _mapping(raw, candidate):
     return guards
 
 
+def _sewing(raw, height):
+    """Old holes and stitch requests recorded with the case, both required."""
+    object_value(raw, ("holes", "stitches"), "Case sewing")
+    from bookmend.case.sewing import holes_from, stitches_from
+    return holes_from(raw["holes"], height), stitches_from(raw["stitches"], height)
+
+
 def _unpack(raw):
-    object_value(raw, ("format", "version", "notes", "source", "working", "stock", "guards", "settings"), "Case")
+    object_value(raw, ("format", "version", "notes", "source", "working", "stock", "guards", "settings", "sewing"), "Case")
     if raw["format"] != "bookmend-case" or type(raw["version"]) is not int or raw["version"] != 1:
         raise ValueError("This file is not a BookMend v1 case.")
     notes = read_notes(raw["notes"])
@@ -163,6 +170,7 @@ def _unpack(raw):
         raise ValueError("Case tension setting is unknown.")
     stock = token(controls["lining"], STOCK_ID, "Lining")
     job.configure(stock, controls["tension"], controls["reversible"])
+    job.set_sewing(*_sewing(raw["sewing"], source.height))
     job.preview()
     return notes, job
 
@@ -199,6 +207,8 @@ def write_case(path: Path, notes: CaseNotes, job: Job):
         "stock": [asdict(item) for item in job.catalog.values()],
         "guards": {key: asdict(choice) for key, choice in job.guards.items()},
         "settings": {"lining": job.lining, "tension": job.tension, "reversible": job.reversible},
+        "sewing": {"holes": [asdict(hole) for hole in job.holes],
+                   "stitches": [asdict(stitch) for stitch in job.stitches]},
     }
     body = json.dumps(value, ensure_ascii=False, indent=2) + "\n"
     if len(body.encode("utf-8")) > MAX_CASE_BYTES:

@@ -14,7 +14,7 @@ from bookmend.case.handoff import ReturnBook
 from bookmend.case.materiallog import MaterialLog
 from bookmend.case.photos import PhotoBook
 from bookmend.fitting.gauges import GaugeLog
-from bookmend.workshop.cases import CoverPane, IntakePane
+from bookmend.workshop.cases import CoverPane, IntakePane, SewingPane
 from bookmend.workshop.folder import FolderPane
 from bookmend.workshop.gauges import GaugePane
 from bookmend.workshop.inspection import InspectionPane
@@ -153,6 +153,7 @@ class BenchWindow(ttk.Frame):
             ("Stock plan", lambda: StockPane(self, self.fit)),
             ("Tray check", lambda: TrayPane(self, self.fit)),
             ("Fit inspection", lambda: InspectionPane(self, self.fit, self.case_notes)),
+            ("Stitch holes", lambda: SewingPane(self, self.job)),
         )
         for caption, action in buttons:
             ttk.Button(frame, text=caption, command=action).pack(side="left", padx=(0, 5))
@@ -317,19 +318,36 @@ class BenchWindow(ttk.Frame):
 
     def _refresh(self):
         self.fit = self.job.preview()
+        self.sewing = self.job.sewing()
         blocked = sum(band.slack < 0 for band in self.fit.bands)
         before = min(band.before_slack for band in self.fit.bands)
         after = min(band.slack for band in self.fit.bands)
+        placed = len(self.sewing.accepted)
+        loose = len(self.sewing.unplaced)
+        sewing = (f"{placed}/{len(self.sewing.results)} stitches reuse old holes"
+                  if self.sewing.results else "no stitch requests")
         self.result.set("Trial fits · ready to cut" if self.fit.ready else "Trial blocked")
         self.detail.set(f"Minimum margin  {before:+d} → {after:+d} µm   ·   "
-                        f"{blocked} tight bands   ·   {len(self.fit.uncovered)} uncovered losses")
+                        f"{blocked} tight bands   ·   {len(self.fit.uncovered)} uncovered losses   ·   "
+                        f"{sewing}" + (f" ({loose} not placed)" if loose else ""))
         self.export_button.state(["!disabled" if self.fit.ready else "disabled"])
         self.parts.delete(*self.parts.get_children())
         leaves = {item.key: item.leaf for item in self.fit.survey.losses}
         for part in self.fit.parts:
             location = leaves.get(part.key, "Full spine")
             status = "  ".join(part.problems) if part.problems else "Stock and dimensions accepted"
-            self.parts.insert("", "end", iid=part.key, tags=("issue" if part.problems else "ok",), values=(
+            plan = self.sewing.plan_for(part.key)
+            note = ""
+            if plan is not None:
+                note = f"{len(plan.accepted)} stitch hole(s) reused"
+                if plan.unplaced:
+                    note += f", {len(plan.unplaced)} stitch request(s) cannot reuse a hole"
+            if part.problems:
+                status = "  ".join(part.problems) + ("  " + note if note else "")
+            else:
+                status = "Stock and dimensions accepted" + (f" · {note}" if note else "")
+            tags = ("issue" if part.problems or (plan is not None and plan.unplaced) else "ok",)
+            self.parts.insert("", "end", iid=part.key, tags=tags, values=(
                 f"{part.key} · {location}", part.material.label, f"{part.width} × {part.length} mm", status,
             ))
         self._draw()
@@ -375,6 +393,42 @@ class BenchWindow(ttk.Frame):
             if x(loss.end) - x(loss.start) >= 32:
                 label((x(loss.start) + x(loss.end)) / 2, 175, loss.key,
                       WHITE if loss.key in bad else INK, "center")
+        self._draw_stitches(x)
+
+    def _draw_stitches(self, x):
+        """Over the trial band: reused holes as rings, rejected spots as crosses."""
+        sewing = getattr(self, "sewing", None)
+        if sewing is None:
+            return
+        canvas = self.canvas
+        mid = 115 + 12
+        for row in sewing.accepted:
+            if row.point is None:
+                continue
+            cx = x(row.point)
+            canvas.create_oval(cx - 4, mid - 4, cx + 4, mid + 4, outline=INK, width=2,
+                               tags=("punch", row.hole.key))
+            canvas.create_line(cx - 8, mid, cx - 4, mid, fill=INK, width=1, tags=("punch", row.hole.key))
+        seen = set()
+        for row in sewing.unplaced:
+            spot = round(x(row.stitch.position), 1)
+            if spot in seen:
+                continue
+            seen.add(spot)
+            for side in (-1, 1):
+                canvas.create_line(spot - 3, mid + side * 3, spot + 3, mid - side * 3,
+                                   fill="#f5dbd2", width=2, tags=("collision", row.stitch.key))
+        for collision in sewing.collisions:
+            if collision.kind not in ("gap rim", "free edge"):
+                continue
+            cx, cy = x(collision.position), 115 + 7
+            key = (round(cx, 1), collision.kind)
+            if key in seen:
+                continue
+            seen.add(key)
+            for side in (-1, 1):
+                canvas.create_line(cx - 2, cy + side * 2, cx + 2, cy - side * 2,
+                                   fill=WHITE, width=1.5, tags=("collision", collision.stitch_key))
 
     def _pick_band(self, event):
         left, span = self._axis()
@@ -386,10 +440,26 @@ class BenchWindow(ttk.Frame):
     def focus_position(self, mm):
         band = next(item for item in self.fit.bands if item.start <= mm < item.end)
         self.selected_x = mm
-        self.notice.set(f"{band.start}–{band.end} mm · before {band.before_um} µm · trial {band.trial_um} µm · "
-                        f"layers {band.stack_um} µm ({', '.join(band.part_keys) or 'none'}) · "
-                        f"reserve {band.reserve_um} µm · margin {band.slack:+d} µm")
+        message = (f"{band.start}–{band.end} mm · before {band.before_um} µm · trial {band.trial_um} µm · "
+                   f"layers {band.stack_um} µm ({', '.join(band.part_keys) or 'none'}) · "
+                   f"reserve {band.reserve_um} µm · margin {band.slack:+d} µm")
+        self.notice.set(message + self._sewing_note(mm))
         self._draw()
+
+    def _sewing_note(self, mm):
+        sewing = getattr(self, "sewing", None)
+        if sewing is None:
+            return ""
+        held = [row for row in sewing.accepted if row.point is not None and abs(row.point - mm) <= 2]
+        struck = [row for row in sewing.unplaced if abs(row.stitch.position - mm) <= 2]
+        parts = []
+        for row in held:
+            parts.append(f"{row.stitch.key} reuses {row.hole.key} (gap rim {row.gap_mm:g} mm, "
+                         f"free edge {row.free_mm:g} mm)")
+        for row in struck:
+            parts.append(f"{row.stitch.key} cannot reuse a hole: {row.reason.lower()}")
+        return ("   ·   " + "; ".join(parts)) if parts else ""
+
 
     def _export(self):
         filename = filedialog.asksaveasfilename(

@@ -5,6 +5,8 @@ from dataclasses import dataclass, replace
 from bookmend.casework import RESERVE_UM, Loss, Material, Survey
 from bookmend.cutting import cut_guard, cut_lining
 from bookmend.fitting import Fit, compare
+from bookmend.fitting.sewing import SewingReport, from_fit as plan_sewing
+from bookmend.case.sewing import Hole, Stitch, load_sewing
 
 
 @dataclass(frozen=True)
@@ -22,6 +24,17 @@ class Job:
         self.lining = "tissue"
         self.tension = "normal"
         self.reversible = True
+        self.holes: tuple[Hole, ...] = ()
+        self.stitches: tuple[Stitch, ...] = ()
+        self.load_sewing()
+
+    def load_sewing(self) -> None:
+        """Read the old holes and stitch requests that belong to this survey."""
+        self.holes, self.stitches = load_sewing(self.original.name, self.original.height)
+
+    def set_sewing(self, holes, stitches) -> None:
+        self.holes = tuple(holes)
+        self.stitches = tuple(stitches)
 
     def configure(self, lining: str, tension: str, reversible: bool) -> None:
         if lining not in self.catalog or tension not in RESERVE_UM:
@@ -64,3 +77,7 @@ class Job:
                 self.tension, self.reversible,
             ))
         return compare(self.survey, tuple(parts), self.tension)
+
+    def sewing(self) -> SewingReport:
+        """Reuse load-bearing old holes on the guards accepted by the current fit."""
+        return plan_sewing(self.preview(), self.holes, self.stitches, self.tension)

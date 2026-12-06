@@ -1,0 +1,201 @@
+[
+  {
+    "survey": "Estuary ledger",
+    "holes": [
+      {
+        "key": "H01",
+        "position": 41,
+        "across": 2,
+        "diameter": 2,
+        "edge": "sound"
+      },
+      {
+        "key": "H02",
+        "position": 73,
+        "across": 3,
+        "diameter": 2,
+        "edge": "sound"
+      },
+      {
+        "key": "H03",
+        "position": 42,
+        "across": 7,
+        "diameter": 2,
+        "edge": "sound"
+      },
+      {
+        "key": "H04",
+        "position": 70,
+        "across": 3,
+        "diameter": 3,
+        "edge": "split"
+      },
+      {
+        "key": "H05",
+        "position": 101,
+        "across": 4,
+        "diameter": 2,
+        "edge": "sound"
+      },
+      {
+        "key": "H06",
+        "position": 126,
+        "across": 4,
+        "diameter": 2,
+        "edge": "sound"
+      },
+      {
+        "key": "H07",
+        "position": 158,
+        "across": 3,
+        "diameter": 2,
+        "edge": "sound"
+      }
+    ],
+    "stitches": [
+      {
+        "key": "S01",
+        "position": 41
+      },
+      {
+        "key": "S02",
+        "position": 73
+      },
+      {
+        "key": "S03",
+        "position": 42
+      },
+      {
+        "key": "S04",
+        "position": 70
+      },
+      {
+        "key": "S05",
+        "position": 101
+      },
+      {
+        "key": "S06",
+        "position": 126
+      },
+      {
+        "key": "S07",
+        "position": 127
+      },
+      {
+        "key": "S08",
+        "position": 157
+      },
+      {
+        "key": "S09",
+        "position": 170
+      },
+      {
+        "key": "S10",
+        "position": 60
+      }
+    ]
+  },
+  {
+    "survey": "Map room register",
+    "holes": [
+      {
+        "key": "H11",
+        "position": 3,
+        "across": 6,
+        "diameter": 2,
+        "edge": "sound"
+      },
+      {
+        "key": "H12",
+        "position": 28,
+        "across": 6,
+        "diameter": 2,
+        "edge": "sound"
+      },
+      {
+        "key": "H13",
+        "position": 91,
+        "across": 3,
+        "diameter": 3,
+        "edge": "split"
+      },
+      {
+        "key": "H14",
+        "position": 116,
+        "across": 8,
+        "diameter": 2,
+        "edge": "sound"
+      },
+      {
+        "key": "H15",
+        "position": 132,
+        "across": 4,
+        "diameter": 2,
+        "edge": "sound"
+      },
+      {
+        "key": "H16",
+        "position": 160,
+        "across": 4,
+        "diameter": 2,
+        "edge": "sound"
+      },
+      {
+        "key": "H17",
+        "position": 170,
+        "across": 4,
+        "diameter": 2,
+        "edge": "sound"
+      },
+      {
+        "key": "H18",
+        "position": 194,
+        "across": 4,
+        "diameter": 2,
+        "edge": "sound"
+      }
+    ],
+    "stitches": [
+      {
+        "key": "S11",
+        "position": 3
+      },
+      {
+        "key": "S12",
+        "position": 28
+      },
+      {
+        "key": "S13",
+        "position": 91
+      },
+      {
+        "key": "S14",
+        "position": 116
+      },
+      {
+        "key": "S15",
+        "position": 132
+      },
+      {
+        "key": "S16",
+        "position": 160
+      },
+      {
+        "key": "S17",
+        "position": 170
+      },
+      {
+        "key": "S18",
+        "position": 171
+      },
+      {
+        "key": "S19",
+        "position": 193
+      },
+      {
+        "key": "S20",
+        "position": 50
+      }
+    ]
+  }
+]

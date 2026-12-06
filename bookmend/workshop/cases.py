@@ -8,6 +8,8 @@ from tkinter import ttk
 from bookmend.case.documents import CaseNotes, read_notes, write_case
 from bookmend.case.intake import csv_text, intake
 from bookmend.case.job import Job
+from bookmend.case.sewing import csv_holes as sewing_csv_holes, csv_stitches as sewing_csv_stitches
+from bookmend.case.sewing import holes_csv, stitches_csv
 from bookmend.workshop.panes import Pane
 
 
@@ -80,4 +82,45 @@ class IntakePane(Pane):
             raise ValueError("Check the current measurements before opening a trial.")
         job = Job(self.candidate, dict(self.owner.catalog))
         self.owner.install_job(job, CaseNotes(self.candidate.name, "", date.today().isoformat(), ""))
+        self.destroy()
+
+
+class SewingPane(Pane):
+    def __init__(self, owner, job):
+        super().__init__(owner, "Old needle holes and stitch requests",
+                         "Choose load-bearing old holes for the conservation sewing and check each "
+                         "request against the gap and the guard's free edge.")
+        self.job = job
+        self.height = job.survey.height
+        self.holes = self.spreadsheet(self.surface, "Old needle holes (key, position, across, diameter, edge)",
+                                      sewing_csv_holes(job.holes))
+        self.stitches = self.spreadsheet(self.surface, "Stitch requests (key, position)",
+                                         sewing_csv_stitches(job.stitches))
+        controls = self.row()
+        self.check = self.button(controls, "Check against guard edges", self.verify, "Export.TButton")
+        self.accept = self.button(controls, "Use in this trial", self.adopt)
+        self.accept.state(["disabled"])
+        self.candidate = None
+        self.checked = None
+        for editor in (self.holes, self.stitches):
+            editor.bind("<KeyRelease>", lambda event: self.invalidate(), add="+")
+
+    def invalidate(self):
+        self.accept.state(["disabled"])
+        self.candidate = self.checked = None
+
+    def value(self):
+        return self.holes.get("1.0", "end-1c"), self.stitches.get("1.0", "end-1c")
+
+    def verify(self):
+        self.invalidate()
+        self.checked = self.value()
+        self.candidate = (holes_csv(self.checked[0], self.height), stitches_csv(self.checked[1], self.height))
+        self.notice.set(f"Checked {len(self.candidate[0])} old holes and {len(self.candidate[1])} stitch requests.")
+
+    def adopt(self):
+        if self.candidate is None or self.value() != self.checked:
+            raise ValueError("Check the current tables before using them.")
+        self.job.set_sewing(*self.candidate)
+        self.owner._refresh()
         self.destroy()
